@@ -11,6 +11,9 @@ export default function Page() {
     <Radar
       {...topTen(data, now)}
       sources={data.sources}
+      systemsEvidence={data.evidence
+        .filter((result) => result.sourceId === "swe-live-systems")
+        .sort((a, b) => b.observedAt.localeCompare(a.observedAt))}
       snapshotAt={data.refreshedAt}
       evaluatedAt={evaluatedAt}
     />

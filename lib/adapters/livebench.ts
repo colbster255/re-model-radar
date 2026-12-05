@@ -157,6 +157,13 @@ export const livebench: Adapter = {
         )
           ? info.huggingface.replace(/\/$/, "")
           : undefined;
+      // A name-only registry mirror cannot establish that a hosted
+      // benchmark run used the same weights.
+      const matchingModels = models.filter((m) =>
+        info.openweight === true ||
+        !m.openWeight ||
+        canonical(m.family) === canonical(String(info.organization)),
+      );
       const existing = hf
         ? models.find(
             (m) =>
@@ -165,13 +172,13 @@ export const livebench: Adapter = {
           )
         : (publishedMatch(
             info.displayName,
-            models.filter((m) => m.weightEvidence && canonical(m.family) === canonical(String(info.organization))),
+            matchingModels.filter((m) => m.weightEvidence && canonical(m.family) === canonical(String(info.organization))),
             true,
           ) ?? publishedMatch(
             info.displayName,
-            models.filter((m) => context?.evidence.some((e) => e.sourceId === this.id && e.modelId === m.id)),
+            matchingModels.filter((m) => context?.evidence.some((e) => e.sourceId === this.id && e.modelId === m.id)),
             info.openweight === true,
-          ) ?? publishedMatch(info.displayName, models, info.openweight === true) ??
+          ) ?? publishedMatch(info.displayName, matchingModels, info.openweight === true) ??
           models.find((m) => m.id === `livebench/${row.model}`));
       const card =
         hf ??

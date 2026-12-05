@@ -342,4 +342,51 @@ export const terminal: Adapter = {
     };
   },
 };
-export const benchmarkAdapters = [glmCard, cybergym, exploitgym, swe, terminal];
+const systemsSwe: Adapter = {
+  id: "swe-live-systems",
+  name: "SWE-bench-Live Windows and C/C++",
+  url: "https://swe-bench-live.github.io/",
+  async run(models) {
+    const feed = raw + "swe-bench-live/swe-bench-live.github.io/main/reports-0605.jsonl";
+    const payload = z.string().parse(await request(feed, false));
+    const row = z.object({
+      name: z.string(),
+      set: z.enum(["windows", "ccpp"]),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      total: z.number().int().positive(),
+      resolved: z.number().int().nonnegative(),
+      url: safeUrl.optional(),
+      verified: z.boolean().optional(),
+    });
+    const found: Model[] = [], evidence: Evidence[] = [];
+    for (const line of payload.trim().split(/\r?\n/)) {
+      const input = JSON.parse(line);
+      if (!["windows", "ccpp"].includes(input.set)) continue;
+      const r = row.parse(input);
+      const parts = r.name.split(" + ");
+      if (parts.length !== 2 || !parts.every(Boolean) || r.resolved > r.total) continue;
+      const [harness, checkpoint] = parts;
+      const model = resolve(checkpoint, [...models, ...found], this.url);
+      found.push(model);
+      evidence.push(evidenceSchema.parse({
+        id: `${this.id}:${r.set}:${r.date}:${r.name}:${r.total}`,
+        modelId: model.id,
+        benchmark: r.set === "windows" ? "swe-live-windows" : "swe-live-ccpp",
+        protocol: `${r.name} · ${r.total} tasks`,
+        value: 100 * r.resolved / r.total,
+        rawValue: r.resolved,
+        denominator: r.total,
+        kind: "unverified",
+        source: r.url ?? this.url,
+        sourceId: this.id,
+        observedAt: r.date + "T00:00:00Z",
+        notes: r.verified
+          ? `Maintainer-verified submission with ${harness}; evaluator independence is unspecified.`
+          : `Published submission with ${harness}; maintainer verification is not indicated.`,
+      }));
+    }
+    if (!evidence.length) throw Error("No Windows or C/C++ results found");
+    return { models: found, evidence, message: `${evidence.length} published Windows and C/C++ submissions` };
+  },
+};
+export const benchmarkAdapters = [glmCard, cybergym, exploitgym, swe, terminal, systemsSwe];

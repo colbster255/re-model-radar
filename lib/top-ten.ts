@@ -1,25 +1,25 @@
 import type { Dataset, Evidence, Model } from "./schema";
 import { selectVariant } from "./variants";
 
-export const rankingVersion = "4.0.0";
+export const rankingVersion = "4.1.0";
 export const stats = [
   {
     id: "lb2-coding",
     name: "Coding",
-    weight: 0.4,
+    weight: 0.35,
     explanation: "Fixing real bugs without breaking existing behavior.",
   },
   {
     id: "lb2-reasoning",
     name: "Reasoning",
-    weight: 0.35,
+    weight: 0.45,
     explanation:
       "Logic and state tracking—the foundations of understanding unfamiliar code.",
   },
   {
     id: "lb2-agentic",
     name: "Long tasks",
-    weight: 0.25,
+    weight: 0.2,
     explanation: "Sustained engineering work as requirements and state change.",
   },
 ] as const;

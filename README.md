@@ -8,7 +8,7 @@ Node 24 recommended. `npm ci`, `npm run refresh`, `npm run dev`. Validate with `
 
 ## Ranking
 
-`lib/top-ten.ts` ranks the newest public LiveBench 2.0 release: coding 40%, reasoning 35%, long-agentic tasks 25%. These shared tests cover real bug fixing, logic/state reasoning and sustained engineering. The weighted raw-score index is an editorial selection aid, not measured Windows RE accuracy. Each stat also shows its raw score and rank among all eligible open models in that release. The UI shows only ten.
+`lib/top-ten.ts` ranks the newest public LiveBench 2.0 release with reasoning at 45%, coding at 35%, and long tasks at 20%. Reasoning is a proxy for reconstructing behavior, coding covers testing changes, and long tasks cover sustained engineering. Windows and C/C++ repository results remain supporting evidence tied to exact submitted checkpoints and harnesses. Direct IDA, assembly, kernel debugging, and discovery-quality measurements are currently unavailable. Each shared stat shows its raw score and rank among eligible open models. The UI shows only ten.
 
 Every entry must be publisher-declared open weight and have all three independent results in the same release. Closed models, missing categories and modified checkpoint identities are excluded. Missing values never become zeros; stat ties share ranks. A model with no shared test results cannot enter the ranking merely because it was released. Cyber results are supporting evidence with their original attribution/protocol; visual document-design scores are not presented as creative RE competence. Neither is silently blended into the common ranking. Results older than 90 days stop producing a ranking.
 

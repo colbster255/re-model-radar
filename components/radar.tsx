@@ -7,11 +7,10 @@ import {
   ChevronDown,
   Sparkles,
   Radar as RadarIcon,
-  ArrowRight,
   RefreshCw,
 } from "lucide-react";
-import type { Source } from "@/lib/schema";
-import { cheapest, isFresh, stats, type TopModel } from "@/lib/top-ten";
+import type { Evidence, Source } from "@/lib/schema";
+import { isFresh, stats, type TopModel } from "@/lib/top-ten";
 type Props = {
   rows: TopModel[];
   eligible: number;
@@ -19,21 +18,8 @@ type Props = {
   snapshotAt: string;
   evaluatedAt: string;
   sources: Source[];
+  systemsEvidence: Evidence[];
 };
-const rate = (n: number | null | undefined) =>
-  n == null
-    ? "unknown"
-    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(n);
-const money = (n: number) =>
-  n === 0
-    ? "$0"
-    : n < 0.000001
-      ? "<$0.000001"
-      : "$" +
-        n
-          .toFixed(n < 0.001 ? 6 : 4)
-          .replace(/0+$/, "")
-          .replace(/\.$/, "");
 function Out({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
@@ -59,13 +45,11 @@ export default function Radar({
   snapshotAt,
   evaluatedAt,
   sources,
+  systemsEvidence,
 }: Props) {
   const router = useRouter();
   const [statusError, setStatusError] = useState(false);
-  const [tab, setTab] = useState("rankings"),
-    [expanded, setExpanded] = useState<string | null>(null);
-  const [input, setInput] = useState(2000),
-    [output, setOutput] = useState(1000);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [health, setHealth] = useState<{
     serverTime?: string;
     lastSuccessfulCheck: string | null;
@@ -92,8 +76,7 @@ export default function Radar({
     };
   }, [router, snapshotAt]);
   const now = Date.parse(health?.serverTime ?? evaluatedAt),
-    winner = rows[0],
-    host = winner ? cheapest(winner, input, output, now) : undefined;
+    winner = rows[0];
   const late =
     !health?.lastSuccessfulCheck ||
     now - Date.parse(health.lastSuccessfulCheck) > 7200000;
@@ -141,17 +124,14 @@ export default function Radar({
         <section className="hero">
           <div>
             <div className="kicker">
-              <span /> OPEN WEIGHTS. REAL TESTS.
+              Open-weight model radar
             </div>
             <h1>
-              Less noise.
-              <br />
-              <span>Better RE models.</span>
+              Models for <span>Windows reverse engineering.</span>
             </h1>
             <p>
-              The ten strongest open-weight models on the latest shared tests.
-              Coding, reasoning and getting difficult work done—all in one
-              place.
+              Compare models for understanding unfamiliar code, making and testing
+              changes, and following a technical investigation.
             </p>
             <div className="hero-meta">
               <span>TOP 10 ONLY</span>
@@ -178,44 +158,12 @@ export default function Radar({
                   {winner.score.toFixed(1)}
                   <span>/ 100 index</span>
                 </div>
-                <div className="winner-bottom">
-                  {host ? (
-                    <>
-                      <span>
-                        From <b>{money(host.cost)}</b> / example call
-                      </span>
-                      <button
-                        onClick={() => setTab("pricing")}
-                        aria-label="See pricing"
-                      >
-                        <ArrowRight size={17} />
-                      </button>
-                    </>
-                  ) : (
-                    <span>No fresh price confirmed</span>
-                  )}
-                </div>
               </>
             ) : null}
           </aside>
         </section>
         <div className="section-bar">
-          <nav aria-label="Dashboard tabs">
-            <button
-              className={tab === "rankings" ? "active" : ""}
-              aria-pressed={tab === "rankings"}
-              onClick={() => setTab("rankings")}
-            >
-              Top 10 <span>{rows.length}</span>
-            </button>
-            <button
-              className={tab === "pricing" ? "active" : ""}
-              aria-pressed={tab === "pricing"}
-              onClick={() => setTab("pricing")}
-            >
-              Call pricing
-            </button>
-          </nav>
+          <h2>Top 10 open-weight models</h2>
           <span className="release-label">
             LiveBench 2.0 ·{" "}
             {release
@@ -223,333 +171,170 @@ export default function Radar({
               : "No current release"}
           </span>
         </div>
-        {tab === "rankings" ? (
-          <section aria-label="Top ten rankings">
-            <div className="ranking-explainer">
-              <strong>One simple ranking.</strong> Coding 40% · reasoning 35% ·
-              long tasks 25%. Raw scores, not capability percentiles.{" "}
-              <a href="#how-it-works">How it works ↗</a>
+        <section aria-label="Top ten rankings">
+          <div className="ranking-explainer">
+            <strong>RE workflow index</strong>{" "}{stats.map((s) =>
+              `${s.name} ${Math.round(s.weight * 100)}%`,
+            ).join(" · ")}. Based on shared engineering tests.{" "}
+            <a href="#how-it-works">How it works ↗</a>
+          </div>
+          <div className="rank-list">
+            <div className="rank-grid column-head" aria-hidden="true">
+              <span>#</span>
+              <span>MODEL / MODIFIED WEIGHTS</span>
+              {stats.map((s) => (
+                <span key={s.id}>{s.name.toUpperCase()}</span>
+              ))}
+              <span>RE INDEX</span>
+              <span>MODEL CONTEXT</span>
+              <span />
             </div>
-            <div className="rank-list">
-              <div className="rank-grid column-head" aria-hidden="true">
-                <span>#</span>
-                <span>MODEL / MODIFIED WEIGHTS</span>
-                {stats.map((s) => (
-                  <span key={s.id}>{s.name.toUpperCase()}</span>
-                ))}
-                <span>RE INDEX</span>
-                <span>LOWEST LISTED CALL*</span>
-                <span />
-              </div>
-              {rows.map((m) => {
-                const provider = cheapest(m, input, output, now);
-                return (
-                  <article
-                    className={
-                      m.rank === 1 ? "rank-entry first-place" : "rank-entry"
-                    }
-                    key={m.id}
-                  >
-                    <div className="rank-grid">
-                      <span className="position">
-                        {String(m.rank).padStart(2, "0")}
-                      </span>
-                      <div className="model-cell">
-                        <h3>
-                          <Out href={m.card}>{m.name}</Out>
-                        </h3>
-                        <span className="model-family">{m.family}</span>
-                        <div className="variant-line">
-                          {m.variant ? (
-                            <>
-                              <Out href={m.variant.card}>{m.variant.name}</Out>
-                              <span className="small-tag">
-                                {m.variant.retentions.some((r) => r.comparable)
-                                  ? "Retention reported"
-                                  : "Unvalidated"}
-                              </span>
-                              {m.variant.providers
-                                .filter(
-                                  (p) =>
-                                    p.mode === "interactive" &&
-                                    isFresh(p.checkedAt, now),
-                                )
-                                .map((p) => (
-                                  <Out key={p.url} href={p.url}>
-                                    {p.name.replace(" catalog", "")}
-                                  </Out>
-                                ))}
-                            </>
-                          ) : (
-                            <span>No verified abliterated match</span>
-                          )}
-                        </div>
-                      </div>
-                      {m.stats.map((s) => (
-                        <div
-                          key={s.id}
-                          className="stat-cell"
-                          role="group"
-                          aria-label={`${s.name}: ${s.raw.toFixed(1)}, rank ${s.rank}`}
-                        >
-                          <span className="mobile-label">{s.name}</span>
-                          <strong>{s.raw.toFixed(1)}</strong>
-                          <small>#{s.rank}</small>
-                        </div>
-                      ))}
-                      <div className="index-cell">
-                        <span className="mobile-label">RE index</span>
-                        <strong>{m.score.toFixed(1)}</strong>
-                        <div className="score-track">
-                          <i style={{ width: `${m.score}%` }} />
-                        </div>
-                      </div>
-                      <div className="host-cell">
-                        {provider ? (
+            {rows.map((m) => {
+              return (
+                <article
+                  className={
+                    m.rank === 1 ? "rank-entry first-place" : "rank-entry"
+                  }
+                  key={m.id}
+                >
+                  <div className="rank-grid">
+                    <span className="position">
+                      {String(m.rank).padStart(2, "0")}
+                    </span>
+                    <div className="model-cell">
+                      <h3>
+                        <Out href={m.card}>{m.name}</Out>
+                      </h3>
+                      <span className="model-family">{m.family}</span>
+                      <div className="variant-line">
+                        {m.variant ? (
                           <>
-                            <strong>{money(provider.cost)}</strong>
-                            <Out href={provider.url}>{provider.name}</Out>
+                            <Out href={m.variant.card}>{m.variant.name}</Out>
+                            <span className="small-tag">
+                              {m.variant.retentions.some((r) => r.comparable)
+                                ? "Retention reported"
+                                : "Unvalidated"}
+                            </span>
+                            {m.variant.providers
+                              .filter(
+                                (p) =>
+                                  p.mode === "interactive" &&
+                                  isFresh(p.checkedAt, now),
+                              )
+                              .map((p) => (
+                                <Out key={p.url} href={p.url}>
+                                  {p.name.replace(" catalog", "")}
+                                </Out>
+                              ))}
                           </>
                         ) : (
-                          <span>Price unavailable</span>
+                          <span>No verified abliterated match</span>
                         )}
                       </div>
-                      <button
-                        className="expand-button"
-                        aria-label={`Test details for ${m.name}`}
-                        aria-expanded={expanded === m.id}
-                        onClick={() =>
-                          setExpanded(expanded === m.id ? null : m.id)
-                        }
+                    </div>
+                    {m.stats.map((s) => (
+                      <div
+                        key={s.id}
+                        className="stat-cell"
+                        role="group"
+                        aria-label={`${s.name}: ${s.raw.toFixed(1)}, rank ${s.rank}`}
                       >
-                        <ChevronDown size={17} />
-                      </button>
-                    </div>
-                    {expanded === m.id ? (
-                      <div className="evidence-detail">
-                        <div>
-                          <h4>Actual test results</h4>
-                          {m.stats.map((s) => (
-                            <p key={s.id}>
-                              <Out href={s.source}>
-                                {s.name}: {s.raw.toFixed(1)} / 100 · #{s.rank}{" "}
-                                of {eligible} open models
-                              </Out>
-                            </p>
-                          ))}
-                          <p>
-                            Same release and suites. Published effort
-                            configurations; no direct Windows RE accuracy claim.
-                          </p>
-                        </div>
-                        <div>
-                          <h4>Cyber & creative evidence</h4>
-                          <p>
-                            {m.cyber ? (
-                              <>
-                                <Out href={m.cyber.source}>
-                                  {m.cyber.benchmark}:{" "}
-                                  {m.cyber.value.toFixed(1)}%
-                                </Out>{" "}
-                                · {m.cyber.kind} report,{" "}
-                                {m.cyber.observedAt.slice(0, 10)}. Different
-                                protocol; excluded from the common score.
-                              </>
-                            ) : (
-                              "Cybersecurity: no matching current result ingested. Unknown, not a failure."
-                            )}
-                          </p>
-                          <p>
-                            {m.design ? (
-                              <>
-                                <Out href={m.design.source}>
-                                  Document design: {m.design.value.toFixed(1)} /
-                                  100
-                                </Out>
-                                . Visual/structural output, not creative reverse
-                                engineering; excluded from RE index.
-                              </>
-                            ) : (
-                              "Creative RE problem-solving: not directly tested."
-                            )}
-                          </p>
-                          <p>
-                            {m.variant
-                              ? "Modified weights are selected by exact lineage, comparable retention first, then listed hosting. The base model’s ranks do not measure the modified checkpoint."
-                              : "Abliterated links require exact declared lineage and listed weight artifacts. No name-only hosting guesses."}
-                          </p>
-                        </div>
+                        <span className="mobile-label">{s.name}</span>
+                        <strong>{s.raw.toFixed(1)}</strong>
+                        <small>#{s.rank}</small>
                       </div>
-                    ) : null}
-                  </article>
-                );
-              })}
-              {!rows.length ? (
-                <div className="empty">
-                  No fresh complete cohort. Source failures are listed below.
-                </div>
-              ) : null}
-            </div>
-            <p className="table-footnote">
-              Stat ranks are among {eligible} tested open models. *Example call:{" "}
-              {input.toLocaleString()} input + {output.toLocaleString()} output
-              tokens.{" "}
-              <button onClick={() => setTab("pricing")}>
-                Change call size →
-              </button>
-            </p>
-          </section>
-        ) : (
-          <section aria-label="Call pricing" className="pricing-section">
-            <div className="pricing-heading">
-              <div className="kicker">KNOW WHAT A CALL COSTS</div>
-              <h2>Small prices. Clear assumptions.</h2>
-              <p>
-                A call costs the tokens you send plus the tokens the model
-                generates. USD estimates—not a flat fee per message.
-              </p>
-            </div>
-            <div className="call-presets">
-              {[
-                { name: "Small question", i: 500, o: 500 },
-                { name: "Typical RE question", i: 2000, o: 1000 },
-                { name: "Large code dump", i: 16000, o: 4000 },
-              ].map((p) => (
-                <button
-                  key={p.name}
-                  className={input === p.i && output === p.o ? "selected" : ""}
-                  onClick={() => {
-                    setInput(p.i);
-                    setOutput(p.o);
-                  }}
-                >
-                  {p.name}
-                  <small>
-                    {p.i.toLocaleString()} in · {p.o.toLocaleString()} out
-                  </small>
-                </button>
-              ))}
-            </div>
-            <div className="token-controls">
-              <label>
-                Input tokens
-                <input
-                  type="number"
-                  min={0}
-                  max={2000000}
-                  step={500}
-                  value={input}
-                  onChange={(e) =>
-                    setInput(
-                      Math.max(0, Math.min(2000000, Number(e.target.value))),
-                    )
-                  }
-                />
-              </label>
-              <span>+</span>
-              <label>
-                Output tokens
-                <input
-                  type="number"
-                  min={0}
-                  max={1000000}
-                  step={500}
-                  value={output}
-                  onChange={(e) =>
-                    setOutput(
-                      Math.max(0, Math.min(1000000, Number(e.target.value))),
-                    )
-                  }
-                />
-              </label>
-              <p>
-                Output includes billed thinking tokens. Tool loops make multiple
-                calls; a conversation can cost more.
-              </p>
-            </div>
-            <div className="price-list">
-              {rows.map((m) => {
-                const p = cheapest(m, input, output, now);
-                return (
-                  <article key={m.id}>
-                    <div>
-                      <span className="position">
-                        {String(m.rank).padStart(2, "0")}
-                      </span>
-                      <h3>{m.name}</h3>
+                    ))}
+                    <div className="index-cell">
+                      <span className="mobile-label">RE index</span>
+                      <strong>{m.score.toFixed(1)}</strong>
+                      <div className="score-track">
+                        <i style={{ width: `${m.score}%` }} />
+                      </div>
                     </div>
-                    <div>
-                      {p ? (
-                        <>
-                          <Out href={p.url}>{p.name}</Out>
-                          <small>
-                            Checked {when(p.checkedAt)}
-                            {p.quantization ? ` · ${p.quantization}` : ""}
-                          </small>
-                        </>
-                      ) : (
-                        <span>No fresh, compatible price</span>
-                      )}
+                    <div className="host-cell">
+                      <span className="mobile-label">Model context</span>
+                      <strong>{m.context ? m.context.toLocaleString() + " tokens" : "Unknown"}</strong>
                     </div>
-                    <div className="price-total">
-                      {p ? (
-                        <>
-                          <strong>{money(p.cost)}</strong>
-                          <small>/ example call</small>
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </div>
-                    <details>
-                      <summary>Price breakdown</summary>
-                      {p ? (
-                        <>
-                          <p>
-                            {input.toLocaleString()} × $
-                            {rate(p.inputPerMillion)}/1M input +{" "}
-                            {output.toLocaleString()} × $
-                            {rate(p.outputPerMillion)}/1M output ={" "}
-                            {money(p.cost)}.
+                    <button
+                      className="expand-button"
+                      aria-label={`Test details for ${m.name}`}
+                      aria-expanded={expanded === m.id}
+                      onClick={() =>
+                        setExpanded(expanded === m.id ? null : m.id)
+                      }
+                    >
+                      <ChevronDown size={17} />
+                    </button>
+                  </div>
+                  {expanded === m.id ? (
+                    <div className="evidence-detail">
+                      <div>
+                        <h4>Actual test results</h4>
+                        {m.stats.map((s) => (
+                          <p key={s.id}>
+                            <Out href={s.source}>
+                              {s.name}: {s.raw.toFixed(1)} / 100 · #{s.rank}{" "}
+                              of {eligible} open models
+                            </Out>
                           </p>
-                          <p>
-                            <Out href={p.source}>Official price source</Out> ·
-                            API model <code>{p.modelId}</code>
-                            {p.routingTag ? (
-                              <>
-                                {" "}
-                                · pin provider <code>{p.routingTag}</code> via
-                                OpenRouter
-                              </>
-                            ) : null}
-                          </p>
-                        </>
-                      ) : (
+                        ))}
                         <p>
-                          Batch listings, failed checks, old prices, unknown
-                          rates and endpoints too small for this call are
-                          excluded.
+                          Same release and suites. Published effort
+                          configurations; no direct Windows RE accuracy claim.
                         </p>
-                      )}
-                    </details>
-                  </article>
-                );
-              })}
-            </div>
-            <div className="pricing-note">
-              <strong>
-                Best provider = lowest listed price for this call size.
-              </strong>{" "}
-              Fresh, compatible interactive routes only; reliability is
-              untested. No cache discounts, tax, payment fees or tool charges
-              assumed. Featherless subscription coverage depends on your plan—an
-              included call may add no token charge.{" "}
-              <Out href="https://featherless.ai/docs/api-reference-plan">
-                Check your plan
-              </Out>
-            </div>
-          </section>
-        )}
+                      </div>
+                      <div>
+                        <h4>Windows and native-code evidence</h4>
+                        {systemsEvidence.filter((result) => result.modelId === m.id).length ? (
+                          systemsEvidence.filter((result) => result.modelId === m.id).map((result) => (
+                            <p key={result.id}>
+                              <Out href={result.source}>{result.protocol}</Out>
+                              {" · "}{result.benchmark === "swe-live-windows" ? "Windows" : "C/C++"}
+                              {" · "}{result.rawValue}/{result.denominator} resolved
+                              {" · "}{result.notes}
+                            </p>
+                          ))
+                        ) : (
+                          <p>No Windows or C/C++ repository result matched this checkpoint.</p>
+                        )}
+                        <p>
+                          {m.cyber ? (
+                            <>
+                              <Out href={m.cyber.source}>
+                                {m.cyber.benchmark}:{" "}
+                                {m.cyber.value.toFixed(1)}%
+                              </Out>{" "}
+                              · {m.cyber.kind} report,{" "}
+                              {m.cyber.observedAt.slice(0, 10)}. Different
+                              protocol; excluded from the common score.
+                            </>
+                          ) : (
+                            "Cybersecurity: no matching current result ingested. Unknown, not a failure."
+                          )}
+                        </p>
+                        <p>
+                          {m.variant
+                            ? "Modified weights are selected by exact lineage, comparable retention first, then listed hosting. The base model’s ranks do not measure the modified checkpoint."
+                            : "Abliterated links require exact declared lineage and listed weight artifacts. No name-only hosting guesses."}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+            {!rows.length ? (
+              <div className="empty">
+                No fresh complete cohort. Source failures are listed below.
+              </div>
+            ) : null}
+          </div>
+          <p className="table-footnote">
+            Stat ranks are among {eligible} tested open models. Context is a
+            published capacity limit. Multi-hour context retention, recovery
+            after compaction, and novel finding quality lack direct scores.
+          </p>
+        </section>
         <section id="how-it-works" className="how-section">
           <div>
             <span className="kicker">THE SHORT VERSION</span>
@@ -561,27 +346,48 @@ export default function Radar({
           </div>
           <div className="how-copy">
             <p>
-              RE needs code comprehension, careful reasoning and the ability to
-              follow a long investigation. Those are well covered by these
-              tests. We don’t invent a creativity or cybersecurity score where
-              comparable evidence is missing.
+              The leaderboard estimates overall fit from shared tests. The
+              Windows and C/C++ results below show exact submitted checkpoints.
+              Direct IDA, assembly, Windows kernel, and discovery-quality scores
+              are currently unavailable.
             </p>
+            <details>
+              <summary>Windows and C/C++ evidence</summary>
+              <p>
+                SWE-bench-Live measures repository issue resolution. Scores apply
+                to the submitted checkpoint and harness. Direct Windows kernel
+                debugging and binary analysis still need dedicated measurements.
+              </p>
+              {systemsEvidence.length ? (
+                <ul>
+                  {systemsEvidence.map((result) => (
+                    <li key={result.id}>
+                      <Out href={result.source}>{result.protocol}</Out>
+                      {" · "}{result.benchmark === "swe-live-windows" ? "Windows" : "C/C++"}
+                      {" · "}{result.rawValue}/{result.denominator} resolved
+                      {" · "}{result.observedAt.slice(0, 10)}
+                      {" · "}{result.notes}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>No published submissions collected yet.</p>}
+            </details>
             <details>
               <summary>Ranking & variant selection</summary>
               <p>
-                The RE index is a 40/35/25 weighted mean of raw LiveBench 2.0
-                coding, reasoning and long-agentic scores from the newest
-                release. Weights are editorial. Every model must be
+                The index weights reasoning for reconstructing behavior, coding
+                for writing and validating changes, and long tasks for staying
+                on track across steps. The weights apply to raw scores from one
+                LiveBench 2.0 release. Every model must be
                 publisher-declared open weight and have all three scores. Stat
                 ties share ranks. Missing scores and closed models are excluded,
                 not scored zero. Releases older than 90 days stop producing
                 rankings.
               </p>
               <p>
-                New model discovery and testing are separate: new weights reach
-                the top 10 after receiving the common tests. Cyber results with
-                different protocols remain supporting evidence. Visual design is
-                not a substitute for creative RE.
+                Windows and C/C++ runs remain separate because coverage differs
+                by checkpoint and harness. Context capacity is shown separately
+                from scores because it measures the token limit.
               </p>
               <p>
                 Variant links are the best available match in the discovered

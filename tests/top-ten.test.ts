@@ -109,6 +109,19 @@ test("latest releases do not mix with old tests; raw ties share stat ranks", () 
     0,
   );
 });
+test("RE index balances reasoning, coding and sustained work at 45/35/20", () => {
+  const models = [model("reasoning"), model("coding"), model("long")];
+  const peaks = ["lb2-reasoning", "lb2-coding", "lb2-agentic"];
+  const evidence = models.flatMap((m, i) =>
+    suite(m.id, 50).map((e) => ({ ...e, value: e.benchmark === peaks[i] ? 100 : 50 })),
+  );
+  const { rows } = topTen({ models, evidence, variants: [] }, now);
+  assert.deepEqual(rows.map((m) => [m.id, m.score]), [
+    ["reasoning", 72.5],
+    ["coding", 67.5],
+    ["long", 60],
+  ]);
+});
 test("cyber/manufacturer claims do not silently boost common score; variants do not inherit it", () => {
   const models = [model("a"), model("modified")];
   const base = topTen({ models, evidence: suite("a", 70), variants: [] }, now)
@@ -225,6 +238,10 @@ test("released weights stay eligible when benchmark metadata still omits openwei
       return new Response(text);
     };
     const mirror = { ...models[0], id: "mirror/one", family: "mirror" };
+    await assert.rejects(
+      livebench.run([mirror, ...models.slice(1)], [], { evidence: [observation(mirror.id, "lb2-coding", 80)] }),
+      /Incomplete latest LiveBench open-weight cohort/,
+    );
     const result = await livebench.run([...models, apiAlias, mirror], [], { evidence: [observation("livebench/one", "lb2-coding", 80)] });
     assert.equal(result.models!.find((m) => m.name === "one")?.id, "publisher/one");
     assert.equal(result.models!.find((m) => m.name === "one")?.openWeight, true);
